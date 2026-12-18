@@ -1,0 +1,2578 @@
+<!DOCTYPE html>
+<html lang="zh-TW" data-theme="minimal">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 聲控專案與記帳管家 V3 (Demo 沙盒版)</title>
+  <script>
+    // 優先於畫面渲染前套用已儲存主題，避免閃爍
+    (function () {
+      try {
+        var saved = window.localStorage.getItem('ai_workspace_v3_theme');
+        var allowed = ['minimal', 'professional', 'sage', 'warm', 'lavender'];
+        if (saved && allowed.indexOf(saved) !== -1) {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* =========================================================
+       主題配色 CSS Variables 系統 (5 組協調低疲勞配色)
+       ========================================================= */
+    html[data-theme="minimal"] {
+      --bg-page: #FAFAFA;
+      --bg-sidebar: #FFFFFF;
+      --bg-card: #FFFFFF;
+      --border-subtle: rgba(228, 228, 231, 0.85);
+      --text-main: #18181B;
+      --text-muted: #71717A;
+      --accent-primary: #18181B;
+      --accent-secondary: #52525B;
+      --accent-soft: #F4F4F5;
+    }
+
+    html[data-theme="professional"] {
+      --bg-page: #F6F8FB;
+      --bg-sidebar: #FFFFFF;
+      --bg-card: #FFFFFF;
+      --border-subtle: rgba(203, 213, 225, 0.8);
+      --text-main: #0F172A;
+      --text-muted: #64748B;
+      --accent-primary: #1E3A5F;
+      --accent-secondary: #C89B3C;
+      --accent-soft: #EBF0F7;
+    }
+
+    html[data-theme="sage"] {
+      --bg-page: #F5F8F6;
+      --bg-sidebar: #FFFFFF;
+      --bg-card: #FFFFFF;
+      --border-subtle: rgba(209, 222, 214, 0.85);
+      --text-main: #1A2E25;
+      --text-muted: #5E7368;
+      --accent-primary: #2D5240;
+      --accent-secondary: #8CA686;
+      --accent-soft: #E9F1EC;
+    }
+
+    html[data-theme="warm"] {
+      --bg-page: #FAF7F2;
+      --bg-sidebar: #FFFFFF;
+      --bg-card: #FFFFFF;
+      --border-subtle: rgba(228, 218, 206, 0.88);
+      --text-main: #2D221C;
+      --text-muted: #7C6A5E;
+      --accent-primary: #5C4033;
+      --accent-secondary: #C29166;
+      --accent-soft: #F2EBE2;
+    }
+
+    html[data-theme="lavender"] {
+      --bg-page: #F7F7FB;
+      --bg-sidebar: #FFFFFF;
+      --bg-card: #FFFFFF;
+      --border-subtle: rgba(218, 216, 235, 0.88);
+      --text-main: #1F1B33;
+      --text-muted: #6C6885;
+      --accent-primary: #3F3666;
+      --accent-secondary: #8E82BD;
+      --accent-soft: #EFEFF8;
+    }
+
+    html, body {
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 平滑主題過渡 */
+    html, body, aside, header, main, section, table, thead, tbody, tr,
+    .theme-card, .theme-sidebar, .theme-header, .theme-soft, .theme-soft-subtle,
+    .theme-btn-primary, .theme-btn-outline, .theme-input, .theme-pill,
+    .nav-btn, .kanban-dropzone, .gantt-scale-btn {
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .theme-page {
+      background-color: var(--bg-page);
+      color: var(--text-main);
+    }
+    .theme-sidebar {
+      background-color: var(--bg-sidebar);
+      border-color: var(--border-subtle);
+    }
+    .theme-header {
+      background-color: var(--bg-card);
+      background-color: color-mix(in srgb, var(--bg-card) 92%, transparent);
+      border-color: var(--border-subtle);
+    }
+    .theme-card {
+      background-color: var(--bg-card);
+      border-color: var(--border-subtle);
+    }
+    .theme-soft {
+      background-color: var(--accent-soft);
+      border-color: var(--border-subtle);
+    }
+    .theme-soft-subtle {
+      background-color: color-mix(in srgb, var(--accent-soft) 55%, var(--bg-card));
+      border-color: var(--border-subtle);
+    }
+    .theme-border {
+      border-color: var(--border-subtle);
+    }
+    .theme-text-main {
+      color: var(--text-main);
+    }
+    .theme-text-muted {
+      color: var(--text-muted);
+    }
+    .theme-accent-text {
+      color: var(--accent-primary);
+    }
+    .theme-secondary-text {
+      color: var(--accent-secondary);
+    }
+    .theme-pill {
+      background-color: var(--accent-soft);
+      color: var(--accent-primary);
+    }
+    .theme-btn-primary {
+      background-color: var(--accent-primary);
+      color: #FFFFFF;
+    }
+    .theme-btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+    .theme-btn-outline {
+      background-color: var(--bg-card);
+      border-color: var(--border-subtle);
+      color: var(--text-main);
+    }
+    .theme-btn-outline:hover:not(:disabled) {
+      background-color: var(--accent-soft);
+    }
+    .theme-input {
+      background-color: var(--bg-card);
+      border-color: var(--border-subtle);
+      color: var(--text-main);
+    }
+    .theme-input:focus {
+      border-color: var(--accent-primary);
+      outline: none;
+    }
+    .theme-command-input {
+      background-color: var(--bg-page);
+      border-color: var(--border-subtle);
+      color: var(--text-main);
+    }
+    .theme-command-input:focus {
+      background-color: var(--bg-card);
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 10%, transparent);
+      outline: none;
+    }
+
+    .nav-btn {
+      color: var(--text-muted);
+    }
+    .nav-btn:hover {
+      background-color: color-mix(in srgb, var(--accent-soft) 65%, transparent);
+      color: var(--text-main);
+    }
+    .nav-btn.is-active {
+      background-color: var(--accent-soft);
+      color: var(--accent-primary);
+    }
+
+    .kanban-dropzone {
+      background-color: color-mix(in srgb, var(--accent-soft) 52%, var(--bg-page));
+      border-color: var(--border-subtle);
+    }
+    .kanban-dropzone.drag-over {
+      background-color: rgba(240, 249, 255, 0.8);
+      box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.65);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* 極簡細捲軸 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D4D4D8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A1A1AA;
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-pulse-soft {
+      animation: pulse-soft 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="theme-page antialiased selection:bg-zinc-200 selection:text-zinc-900">
+
+  <div class="flex h-screen overflow-hidden">
+    <!-- 手機版側邊欄遮罩 -->
+    <div id="mobile-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 z-30 hidden bg-zinc-900/20 backdrop-blur-[1px] lg:hidden"></div>
+
+    <!-- 左側固定導覽列 -->
+    <aside id="sidebar" class="theme-sidebar fixed inset-y-0 left-0 z-40 flex w-60 -translate-x-full flex-col border-r transition-transform duration-200 lg:static lg:translate-x-0">
+      <!-- Logo / 系統標題 -->
+      <div class="theme-border flex h-16 shrink-0 items-center gap-2.5 border-b px-5">
+        <div class="theme-btn-primary flex h-7 w-7 items-center justify-center rounded-lg shadow-sm">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="theme-text-main truncate text-sm font-semibold tracking-tight">AI 聲控管家</div>
+          <div class="theme-text-muted text-[11px] font-medium">Workspace V3 · Demo</div>
+        </div>
+      </div>
+
+      <!-- 導覽選單 -->
+      <nav class="flex-1 space-y-1 px-3 py-4">
+        <div class="theme-text-muted px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-wider opacity-80">工作區</div>
+
+        <button type="button" data-nav="overview" onclick="switchTab('overview')"
+          class="nav-btn group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-medium">
+          <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
+          </svg>
+          <span class="truncate">專案進度與甘特圖</span>
+        </button>
+
+        <button type="button" data-nav="kanban" onclick="switchTab('kanban')"
+          class="nav-btn group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-medium">
+          <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+          <span class="truncate">待辦與四狀態看板</span>
+        </button>
+
+        <button type="button" data-nav="finance" onclick="switchTab('finance')"
+          class="nav-btn group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] font-medium">
+          <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="truncate">收支與採購</span>
+        </button>
+      </nav>
+
+      <!-- 主題配色切換色票區 -->
+      <div class="px-3.5 pb-3">
+        <div class="theme-soft rounded-xl border p-2.5">
+          <div class="mb-2 flex items-center justify-between px-0.5">
+            <span class="theme-text-muted text-[11px] font-medium">主題配色</span>
+            <span id="sidebar-theme-name" class="theme-accent-text text-[11px] font-semibold">極簡黑白</span>
+          </div>
+          <div id="sidebar-theme-swatches" class="grid grid-cols-5 gap-1.5">
+            <!-- 動態渲染 5 組主題色票 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部沙盒狀態、重新整理與重置範例資料 -->
+      <div class="theme-border space-y-2 border-t p-3.5">
+        <div class="theme-soft-subtle flex items-center justify-between rounded-lg border px-3 py-2">
+          <div class="flex items-center gap-2">
+            <span id="conn-dot" class="h-2 w-2 rounded-full bg-emerald-500"></span>
+            <span id="conn-text" class="theme-text-muted text-xs font-medium">Demo 沙盒模式</span>
+          </div>
+          <span id="last-sync-time" class="theme-text-muted text-[10px] opacity-80 tabular-nums"></span>
+        </div>
+
+        <button type="button" id="btn-refresh" onclick="loadData()"
+          class="theme-btn-outline flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium shadow-2xs active:scale-[0.99] disabled:opacity-50">
+          <svg id="refresh-icon" class="theme-text-muted h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>重新整理資料</span>
+        </button>
+
+        <button type="button" onclick="resetDemoData()"
+          class="theme-border theme-text-muted flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:border-rose-200 hover:bg-rose-50/70 hover:text-rose-700 active:scale-[0.99]">
+          <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+          </svg>
+          <span>重置範例資料</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 右側主內容區 -->
+    <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <!-- 頂部全域 AI Command Bar + 快速主題切換器 -->
+      <header class="theme-header shrink-0 border-b px-4 py-3 backdrop-blur-md sm:px-6">
+        <div class="mx-auto flex max-w-[1440px] items-center gap-2.5 sm:gap-3">
+          <!-- 手機版選單鈕 -->
+          <button type="button" onclick="toggleMobileSidebar(true)" class="theme-btn-outline rounded-lg border p-2 lg:hidden" aria-label="開啟選單">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+
+          <!-- 寬敞的 AI 自然語言指令列 -->
+          <form id="command-form" onsubmit="handleCommandSubmit(event)" class="relative flex flex-1 items-center">
+            <div class="theme-secondary-text pointer-events-none absolute left-3.5 flex items-center">
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+              </svg>
+            </div>
+
+            <input
+              id="command-input"
+              type="text"
+              autocomplete="off"
+              placeholder="輸入 AI 自然語言指令，例如：「買咖啡 120」、「家教入帳 3000」、「明天下午3點開會，提前15分提醒」..."
+              class="theme-command-input w-full rounded-xl border py-2.5 pl-10 pr-40 text-sm placeholder:text-zinc-400"
+            />
+
+            <div class="absolute right-1.5 flex items-center gap-1.5">
+              <!-- 語音輸入提示按鈕 -->
+              <button
+                type="button"
+                id="btn-voice-tip"
+                onclick="focusVoiceTip()"
+                title="語音口述輸入提示"
+                class="theme-text-muted flex h-8 w-8 items-center justify-center rounded-lg transition hover:bg-zinc-200/60 hover:text-zinc-800"
+              >
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+                </svg>
+              </button>
+
+              <button
+                type="submit"
+                id="btn-command-submit"
+                class="theme-btn-primary flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium shadow-xs active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <span id="command-submit-text">送出指令</span>
+                <kbd class="hidden rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-normal text-white/90 sm:inline-block">Enter</kbd>
+              </button>
+            </div>
+          </form>
+
+          <!-- 頂部快速主題切換下拉按鈕 -->
+          <div class="relative shrink-0" id="topbar-theme-wrapper">
+            <button
+              type="button"
+              id="btn-theme-menu"
+              onclick="toggleThemePopover()"
+              title="切換網頁主題配色"
+              class="theme-btn-outline flex h-10 items-center gap-2 rounded-xl border px-2.5 text-xs font-medium shadow-2xs sm:px-3"
+            >
+              <span id="topbar-theme-dot" class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/10"></span>
+              <span id="topbar-theme-label" class="hidden md:inline">極簡黑白</span>
+              <svg class="theme-text-muted h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            <div
+              id="theme-popover"
+              class="theme-card absolute right-0 z-50 mt-2 hidden w-56 rounded-xl border p-1.5 shadow-xl"
+            >
+              <div class="theme-text-muted px-2.5 py-1.5 text-[11px] font-medium">選擇主題配色</div>
+              <div id="topbar-theme-list" class="space-y-0.5">
+                <!-- 動態渲染主題清單 -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 主視圖捲動容器 -->
+      <main class="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+        <div class="mx-auto max-w-[1440px]">
+
+          <!-- ========================================================= -->
+          <!-- 頁面一：專案進度與甘特圖 (系統總覽頁)                      -->
+          <!-- ========================================================= -->
+          <section id="view-overview" class="space-y-6">
+            <!-- 1. 專屬頂部 3 張極簡 Bento 摘要卡 -->
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <!-- Bento 1: 待完成任務與高優先數 -->
+              <div class="theme-card rounded-xl border p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <div class="flex items-center justify-between">
+                  <span class="theme-text-muted text-xs font-medium">待完成任務</span>
+                  <span class="theme-pill rounded-md px-2 py-0.5 text-[11px] font-medium">Tasks</span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2.5">
+                  <span id="bento-pending-count" class="theme-text-main text-2xl font-semibold tracking-tight tabular-nums">0</span>
+                  <span id="bento-high-priority" class="inline-flex items-center rounded-md bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 border border-rose-200/60 tabular-nums">
+                    高優先 0 筆
+                  </span>
+                </div>
+                <p id="bento-tasks-sub" class="theme-text-muted mt-1.5 text-xs opacity-85 tabular-nums">已完成 0 / 共 0 項任務</p>
+              </div>
+
+              <!-- Bento 2: 本期收支淨額 -->
+              <div class="theme-card rounded-xl border p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <div class="flex items-center justify-between">
+                  <span class="theme-text-muted text-xs font-medium">本期收支淨額</span>
+                  <span class="theme-pill rounded-md px-2 py-0.5 text-[11px] font-medium">Cashflow</span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                  <span id="bento-net-amount" class="theme-text-main text-2xl font-semibold tracking-tight tabular-nums">$0</span>
+                </div>
+                <div class="mt-1.5 flex items-center gap-3 text-xs tabular-nums">
+                  <span id="bento-income-sub" class="text-emerald-700">收入 +$0</span>
+                  <span class="text-zinc-300">·</span>
+                  <span id="bento-expense-sub" class="text-rose-700">支出 -$0</span>
+                </div>
+              </div>
+
+              <!-- Bento 3: 最近即將到期的緊急任務警示 -->
+              <div id="bento-urgent-card" class="theme-card rounded-xl border p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <div class="flex items-center justify-between">
+                  <span class="theme-text-muted text-xs font-medium">最近到期任務警示</span>
+                  <span id="bento-urgent-badge" class="theme-pill rounded-md px-2 py-0.5 text-[11px] font-medium">無迫近</span>
+                </div>
+                <div id="bento-urgent-title" class="theme-text-main mt-3 truncate text-base font-semibold">尚無即將到期任務</div>
+                <p id="bento-urgent-meta" class="theme-text-muted mt-1.5 truncate text-xs opacity-85">所有待辦期限皆充裕或尚未設定截止日</p>
+              </div>
+            </div>
+
+            <!-- 2. 互動式甘特圖 -->
+            <div class="theme-card rounded-xl border shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <!-- 甘特圖頂部工具列 -->
+              <div class="theme-border flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
+                <div class="flex flex-wrap items-center gap-3">
+                  <h2 class="theme-text-main text-sm font-semibold">專案排程甘特圖</h2>
+                  <span id="gantt-ongoing-badge" class="theme-soft theme-accent-text inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-medium tabular-nums">
+                    Ongoing 負載：0 筆
+                  </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="gantt-range-label" class="theme-text-muted mr-1 text-xs font-medium tabular-nums"></span>
+
+                  <!-- 時間尺度切換 -->
+                  <div class="theme-soft inline-flex rounded-lg border p-0.5">
+                    <button type="button" data-scale="week" onclick="setGanttScale('week')" class="gantt-scale-btn rounded-md px-2.5 py-1 text-xs font-medium">週 (7天)</button>
+                    <button type="button" data-scale="month" onclick="setGanttScale('month')" class="gantt-scale-btn rounded-md px-2.5 py-1 text-xs font-medium">月 (30天)</button>
+                    <button type="button" data-scale="quarter" onclick="setGanttScale('quarter')" class="gantt-scale-btn rounded-md px-2.5 py-1 text-xs font-medium">季 (90天)</button>
+                  </div>
+
+                  <!-- 左右平移與今天 -->
+                  <div class="theme-card inline-flex items-center rounded-lg border">
+                    <button type="button" onclick="panGantt(-1)" title="往前移動" class="theme-text-muted rounded-l-lg px-2 py-1 transition hover:bg-black/5">
+                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+                    </button>
+                    <button type="button" onclick="resetGanttToday()" class="theme-border theme-text-main border-x px-2.5 py-1 text-xs font-medium transition hover:bg-black/5">
+                      今天
+                    </button>
+                    <button type="button" onclick="panGantt(1)" title="往後移動" class="theme-text-muted rounded-r-lg px-2 py-1 transition hover:bg-black/5">
+                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 甘特圖內容區 -->
+              <div id="gantt-container" class="overflow-x-auto">
+                <!-- 動態渲染甘特圖 -->
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- 頁面二：待辦與四狀態看板 (無重複 Bento 卡)               -->
+          <!-- ========================================================= -->
+          <section id="view-kanban" class="hidden space-y-5">
+            <!-- 頂部工具列 -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 class="theme-text-main text-base font-semibold tracking-tight">待辦與四狀態看板</h1>
+                <p class="theme-text-muted text-xs">拖曳任務卡片可跨欄切換狀態，點擊卡片可檢視並編輯任務詳情與筆記</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onclick="openTaskModal()"
+                  class="theme-btn-outline inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium shadow-2xs active:scale-[0.99]"
+                >
+                  <span>＋ 手動新增任務</span>
+                </button>
+                <button
+                  type="button"
+                  id="btn-optimize-schedule"
+                  onclick="handleOptimizeSchedule()"
+                  class="theme-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium shadow-xs active:scale-[0.99] disabled:opacity-60"
+                >
+                  <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                  </svg>
+                  <span id="optimize-btn-text">AI Agent 排程優化</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 4 欄 Kanban 看板 -->
+            <div id="kanban-board" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <!-- 動態渲染 4 個狀態欄位 -->
+            </div>
+
+            <!-- 下方深色終端機風格 AI Agent Execution Console (預設精簡 max-h-20，執行時自動展開為 max-h-60) -->
+            <div class="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 shadow-sm">
+              <div class="flex items-center justify-between border-b border-zinc-800/90 bg-zinc-900/90 px-4 py-2">
+                <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-zinc-700"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-zinc-700"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-zinc-700"></span>
+                  </div>
+                  <span class="ml-1 font-mono text-xs font-medium text-zinc-300">AI Agent Execution Console</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="console-status-badge" class="font-mono text-[11px] text-zinc-500">IDLE</span>
+                  <button type="button" onclick="clearConsole()" class="rounded px-2 py-0.5 font-mono text-[11px] text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200">
+                    Clear
+                  </button>
+                </div>
+              </div>
+              <div id="agent-console-body" class="max-h-20 overflow-y-auto px-4 py-2.5 font-mono text-xs leading-relaxed text-zinc-300 transition-all duration-300">
+                <div class="text-zinc-500">// 等待執行「AI Agent 排程優化」...</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- 頁面三：收支與採購 (無重複 Bento 卡，直接接明細工具列)     -->
+          <!-- ========================================================= -->
+          <section id="view-finance" class="hidden space-y-6">
+            <!-- 頂部 3 張專屬財務指標卡 -->
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div class="theme-card rounded-xl border p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <div class="flex items-center justify-between">
+                  <span class="theme-text-muted text-xs font-medium">總收入</span>
+                  <span class="rounded-md border border-emerald-200/70 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">Income</span>
+                </div>
+                <div id="fin-total-income" class="mt-3 text-2xl font-semibold tracking-tight text-emerald-700 tabular-nums">+$0</div>
+                <p id="fin-income-count" class="theme-text-muted mt-1 text-xs opacity-85 tabular-nums">共 0 筆入帳紀錄</p>
+              </div>
+
+              <div class="theme-card rounded-xl border p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <div class="flex items-center justify-between">
+                  <span class="theme-text-muted text-xs font-medium">總支出</span>
+                  <span class="rounded-md border border-rose-200/70 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700">Expense</span>
+                </div>
+                <div id="fin-total-expense" class="mt-3 text-2xl font-semibold tracking-tight text-rose-700 tabular-nums">-$0</div>
+                <p id="fin-expense-count" class="theme-text-muted mt-1 text-xs opacity-85 tabular-nums">共 0 筆消費採購</p>
+              </div>
+
+              <div class="theme-card rounded-xl border p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <div class="flex items-center justify-between">
+                  <span class="theme-text-muted text-xs font-medium">淨結餘</span>
+                  <span class="theme-pill rounded-md px-2 py-0.5 text-[11px] font-medium">Balance</span>
+                </div>
+                <div id="fin-net-balance" class="theme-text-main mt-3 text-2xl font-semibold tracking-tight tabular-nums">$0</div>
+                <p id="fin-ratio-text" class="theme-text-muted mt-1 text-xs opacity-85 tabular-nums">收入佔比 0% · 支出佔比 0%</p>
+              </div>
+            </div>
+
+            <!-- 工具列 -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-3 py-1 text-xs font-medium text-emerald-700">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                  已啟用每小時自動匯入 (Demo 模擬)
+                </span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  id="btn-sync-gmail"
+                  onclick="handleSyncGmail()"
+                  class="theme-btn-outline inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium shadow-2xs active:scale-[0.99] disabled:opacity-60"
+                >
+                  <svg class="theme-text-muted h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                  </svg>
+                  <span id="sync-gmail-text">手動同步 Gmail 訂單</span>
+                </button>
+                <button
+                  type="button"
+                  onclick="openFinanceModal()"
+                  class="theme-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium shadow-xs active:scale-[0.99]"
+                >
+                  <span>＋ 手動新增收支</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 收支明細表 -->
+            <div class="theme-card overflow-hidden rounded-xl border shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div class="overflow-x-auto">
+                <table class="w-full border-collapse text-left text-sm">
+                  <thead>
+                    <tr class="theme-soft-subtle theme-text-muted border-b text-xs font-medium">
+                      <th class="px-4 py-3">日期</th>
+                      <th class="px-4 py-3">類型</th>
+                      <th class="px-4 py-3">平台 / 來源</th>
+                      <th class="px-4 py-3">項目說明</th>
+                      <th class="px-4 py-3">關聯專案</th>
+                      <th class="px-4 py-3 text-right">金額</th>
+                      <th class="px-4 py-3 text-right w-14">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="finance-table-body" class="divide-y divide-zinc-200/50 text-[13px]">
+                    <!-- 動態渲染收支明細 -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- Drawer: 任務詳情與筆記 (對稱 2 欄排版 + 統一高度 h-10)     -->
+  <!-- ========================================================= -->
+  <div id="drawer-task-detail" class="fixed inset-0 z-50 hidden justify-end bg-zinc-900/25 backdrop-blur-[1px]" onclick="if(event.target===this) closeTaskDetail()">
+    <div class="theme-card flex h-full w-full max-w-lg flex-col border-l shadow-2xl">
+      <!-- Header -->
+      <div class="theme-border flex items-center justify-between border-b px-6 py-4">
+        <div class="flex items-center gap-2.5">
+          <span class="theme-text-main text-sm font-semibold">任務詳情與筆記</span>
+          <span id="detail-task-id-badge" class="theme-pill rounded px-2 py-0.5 font-mono text-[11px]"></span>
+        </div>
+        <button type="button" onclick="closeTaskDetail()" class="theme-text-muted rounded-lg p-1.5 transition hover:bg-black/5" aria-label="關閉詳情">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <!-- Body Form -->
+      <form id="form-task-detail" onsubmit="submitTaskDetail(event)" class="flex flex-1 flex-col overflow-hidden">
+        <input type="hidden" name="ID" id="detail-task-id" />
+
+        <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+          <!-- 第 1 排（全寬）：任務名稱 (Title) * -->
+          <div>
+            <label class="theme-text-muted mb-1.5 block whitespace-nowrap text-xs font-medium">
+              任務名稱 (Title) <span class="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              name="Title"
+              id="detail-Title"
+              required
+              class="theme-input h-10 w-full rounded-lg border px-3 text-sm font-medium"
+            />
+          </div>
+
+          <!-- 第 2 排（2 欄均分）：所屬專案 (Project) ｜ 任務狀態 (Status) -->
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="theme-text-muted mb-1.5 block whitespace-nowrap text-xs font-medium">所屬專案 (Project)</label>
+              <select
+                name="Project"
+                id="detail-Project"
+                class="theme-input h-10 w-full rounded-lg border px-3 text-sm"
+              >
+                <option value="">一般 / 無指定</option>
+              </select>
+            </div>
+            <div>
+              <label class="theme-text-muted mb-1.5 block whitespace-nowrap text-xs font-medium">任務狀態 (Status)</label>
+              <select
+                name="Status"
+                id="detail-Status"
+                class="theme-input h-10 w-full rounded-lg border px-3 text-sm"
+              >
+                <option value="TO-DO">TO-DO</option>
+                <option value="PROCESSING">PROCESSING</option>
+                <option value="UNDER REVIEW">UNDER REVIEW</option>
+                <option value="DONE">DONE</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 第 3 排（2 欄均分）：開始日期 (Start_Date) ｜ 截止日期 (Deadline) -->
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="theme-text-muted mb-1.5 block whitespace-nowrap text-xs font-medium">開始日期 (Start_Date)</label>
+              <input
+                type="date"
+                name="Start_Date"
+                id="detail-Start_Date"
+                class="theme-input h-10 w-full rounded-lg border px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label class="theme-text-muted mb-1.5 block whitespace-nowrap text-xs font-medium">截止日期 (Deadline)</label>
+              <input
+                type="date"
+                name="Deadline"
+                id="detail-Deadline"
+                class="theme-input h-10 w-full rounded-lg border px-3 text-sm"
+              />
+            </div>
+          </div>
+
+          <!-- 第 4 排（2 欄均分）：優先級 (Priority) ｜ 提前提醒 (分鐘) -->
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="theme-text-muted mb-1.5 block whitespace-nowrap text-xs font-medium">優先級 (Priority)</label>
+              <select
+                name="Priority"
+                id="detail-Priority"
+                class="theme-input h-10 w-full rounded-lg border px-3 text-sm"
+              >
+                <option value="">未設定</option>
+                <option value="高">高 (High)</option>
+                <option value="中">中 (Medium)</option>
+                <option value="低">低 (Low)</option>
+              </select>
+            </div>
+            <div>
+              <label class="theme-text-muted mb-1.5 block whitespace-nowrap text-xs font-medium">提前提醒 (分鐘)</label>
+              <input
+                type="number"
+                name="Remind_Min"
+                id="detail-Remind_Min"
+                min="0"
+                placeholder="例如：15"
+                class="theme-input h-10 w-full rounded-lg border px-3 text-sm tabular-nums"
+              />
+            </div>
+          </div>
+
+          <!-- 第 5 排（全寬）：排程時段 (Scheduled_Slot) -->
+          <div>
+            <label class="theme-text-muted mb-1.5 block whitespace-nowrap text-xs font-medium">排程時段 (Scheduled_Slot)</label>
+            <input
+              type="text"
+              name="Scheduled_Slot"
+              id="detail-Scheduled_Slot"
+              placeholder="例如：2026-12-17 14:00"
+              class="theme-input h-10 w-full rounded-lg border px-3 text-sm tabular-nums"
+            />
+          </div>
+
+          <!-- 第 6 排（全寬）：任務筆記 / 會議紀錄 (Notes) -->
+          <div>
+            <label class="theme-text-muted mb-1.5 flex items-center justify-between whitespace-nowrap text-xs font-medium">
+              <span>任務筆記 / 會議紀錄 (Notes)</span>
+              <span class="text-[11px] font-normal opacity-75">支援多行紀錄</span>
+            </label>
+            <textarea
+              name="Notes"
+              id="detail-Notes"
+              rows="7"
+              placeholder="在此記錄任務細節、會議重點、待確認事項或參考連結..."
+              class="theme-command-input w-full resize-y rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed placeholder:text-zinc-400"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="theme-soft-subtle theme-border flex items-center justify-between border-t px-6 py-3.5">
+          <button
+            type="button"
+            onclick="deleteFromDetailDrawer()"
+            class="rounded-lg px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+          >
+            刪除此任務
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeTaskDetail()" class="theme-btn-outline rounded-lg border px-3.5 py-2 text-xs font-medium">
+              取消
+            </button>
+            <button type="submit" id="btn-save-task-detail" class="theme-btn-primary rounded-lg px-4 py-2 text-xs font-medium shadow-xs disabled:opacity-60">
+              儲存變更
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- Modal 1: 手動新增任務                                     -->
+  <!-- ========================================================= -->
+  <div id="modal-task" class="fixed inset-0 z-50 hidden items-center justify-center bg-zinc-900/30 p-4 backdrop-blur-[1px]">
+    <div class="theme-card w-full max-w-lg rounded-2xl border p-6 shadow-xl">
+      <div class="theme-border flex items-center justify-between border-b pb-3.5">
+        <h3 class="theme-text-main text-sm font-semibold">新增任務</h3>
+        <button type="button" onclick="closeModal('modal-task')" class="theme-text-muted rounded-lg p-1 hover:bg-black/5">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <form id="form-task" onsubmit="submitTaskForm(event)" class="mt-4 space-y-4">
+        <div>
+          <label class="theme-text-muted mb-1 block text-xs font-medium">任務名稱 <span class="text-rose-500">*</span></label>
+          <input type="text" name="Title" required placeholder="例如：完成季度報表簡報" class="theme-input h-10 w-full rounded-lg border px-3 text-sm" />
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label class="theme-text-muted mb-1 block text-xs font-medium">所屬專案</label>
+            <select name="Project" id="task-project-select" class="theme-input h-10 w-full rounded-lg border px-3 text-sm">
+              <option value="">一般 / 無指定</option>
+            </select>
+          </div>
+          <div>
+            <label class="theme-text-muted mb-1 block text-xs font-medium">初始狀態</label>
+            <select name="Status" class="theme-input h-10 w-full rounded-lg border px-3 text-sm">
+              <option value="TO-DO">TO-DO</option>
+              <option value="PROCESSING">PROCESSING</option>
+              <option value="UNDER REVIEW">UNDER REVIEW</option>
+              <option value="DONE">DONE</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label class="theme-text-muted mb-1 block text-xs font-medium">開始日期</label>
+            <input type="date" name="Start_Date" class="theme-input h-10 w-full rounded-lg border px-3 text-sm" />
+          </div>
+          <div>
+            <label class="theme-text-muted mb-1 block text-xs font-medium">截止日期</label>
+            <input type="date" name="Deadline" class="theme-input h-10 w-full rounded-lg border px-3 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label class="theme-text-muted mb-1 block text-xs font-medium">優先級</label>
+            <select name="Priority" class="theme-input h-10 w-full rounded-lg border px-3 text-sm">
+              <option value="高">高 (High)</option>
+              <option value="中" selected>中 (Medium)</option>
+              <option value="低">低 (Low)</option>
+            </select>
+          </div>
+          <div>
+            <label class="theme-text-muted mb-1 block text-xs font-medium">提前提醒 (分鐘)</label>
+            <input type="number" name="Remind_Min" min="0" placeholder="例如：15" class="theme-input h-10 w-full rounded-lg border px-3 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="theme-text-muted mb-1 block text-xs font-medium">排程時段</label>
+          <input type="text" name="Scheduled_Slot" placeholder="例如：2026-12-17 14:00" class="theme-input h-10 w-full rounded-lg border px-3 text-sm" />
+        </div>
+
+        <div class="theme-border flex items-center justify-end gap-2 border-t pt-4">
+          <button type="button" onclick="closeModal('modal-task')" class="theme-btn-outline rounded-lg border px-3.5 py-2 text-xs font-medium">取消</button>
+          <button type="submit" id="btn-submit-task" class="theme-btn-primary rounded-lg px-4 py-2 text-xs font-medium disabled:opacity-60">建立任務</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- Modal 2: 手動新增收支                                     -->
+  <!-- ========================================================= -->
+  <div id="modal-finance" class="fixed inset-0 z-50 hidden items-center justify-center bg-zinc-900/30 p-4 backdrop-blur-[1px]">
+    <div class="theme-card w-full max-w-lg rounded-2xl border p-6 shadow-xl">
+      <div class="theme-border flex items-center justify-between border-b pb-3.5">
+        <h3 class="theme-text-main text-sm font-semibold">新增收支紀錄</h3>
+        <button type="button" onclick="closeModal('modal-finance')" class="theme-text-muted rounded-lg p-1 hover:bg-black/5">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <form id="form-finance" onsubmit="submitFinanceForm(event)" class="mt-4 space-y-4">
+        <div class="theme-soft grid grid-cols-2 gap-2 rounded-lg p-1">
+          <label class="cursor-pointer">
+            <input type="radio" name="entryType" value="EXPENSE" checked class="peer sr-only" />
+            <div class="theme-text-muted rounded-md py-1.5 text-center text-xs font-medium transition peer-checked:bg-white peer-checked:text-rose-700 peer-checked:shadow-2xs">支出 (Expense)</div>
+          </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="entryType" value="INCOME" class="peer sr-only" />
+            <div class="theme-text-muted rounded-md py-1.5 text-center text-xs font-medium transition peer-checked:bg-white peer-checked:text-emerald-700 peer-checked:shadow-2xs">收入 (Income)</div>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label class="theme-text-muted mb-1 block text-xs font-medium">日期 <span class="text-rose-500">*</span></label>
+            <input type="date" name="Date" id="finance-date-input" required class="theme-input h-10 w-full rounded-lg border px-3 text-sm" />
+          </div>
+          <div>
+            <label class="theme-text-muted mb-1 block text-xs font-medium">金額 <span class="text-rose-500">*</span></label>
+            <input type="number" name="Amount" min="0" step="any" required placeholder="0" class="theme-input h-10 w-full rounded-lg border px-3 text-sm tabular-nums" />
+          </div>
+        </div>
+
+        <div>
+          <label class="theme-text-muted mb-1 block text-xs font-medium">項目名稱 <span class="text-rose-500">*</span></label>
+          <input type="text" name="Item" required placeholder="例如：美式咖啡 / 家教鐘點費" class="theme-input h-10 w-full rounded-lg border px-3 text-sm" />
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label class="theme-text-muted mb-1 block text-xs font-medium">平台 / 支付方式</label>
+            <input type="text" name="Platform" placeholder="例如：現金、信用卡、PChome" class="theme-input h-10 w-full rounded-lg border px-3 text-sm" />
+          </div>
+          <div>
+            <label class="theme-text-muted mb-1 block text-xs font-medium">關聯專案</label>
+            <select name="Project" id="finance-project-select" class="theme-input h-10 w-full rounded-lg border px-3 text-sm">
+              <option value="">一般 / 個人</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="theme-border flex items-center justify-end gap-2 border-t pt-4">
+          <button type="button" onclick="closeModal('modal-finance')" class="theme-btn-outline rounded-lg border px-3.5 py-2 text-xs font-medium">取消</button>
+          <button type="submit" id="btn-submit-finance" class="theme-btn-primary rounded-lg px-4 py-2 text-xs font-medium disabled:opacity-60">儲存紀錄</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- Modal 3: 確認對話視窗                                     -->
+  <!-- ========================================================= -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-zinc-900/30 p-4 backdrop-blur-[1px]">
+    <div class="theme-card w-full max-w-sm rounded-2xl border p-5 shadow-xl">
+      <h3 id="confirm-title" class="theme-text-main text-sm font-semibold">確認操作</h3>
+      <p id="confirm-message" class="theme-text-muted mt-2 text-xs leading-relaxed">確定要執行此操作嗎？</p>
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button type="button" onclick="resolveConfirm(false)" class="theme-btn-outline rounded-lg border px-3 py-1.5 text-xs font-medium">取消</button>
+        <button type="button" id="confirm-ok-btn" onclick="resolveConfirm(true)" class="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-rose-700">確認</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 通知容器 -->
+  <div id="toast-container" class="pointer-events-none fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <!-- ========================================================= -->
+  <!-- JavaScript 核心邏輯：主題系統 + LocalStorage 沙盒引擎       -->
+  <!-- ========================================================= -->
+  <script>
+    const STORAGE_KEY = 'ai_workspace_v3_demo_sandbox_v1';
+    const THEME_STORAGE_KEY = 'ai_workspace_v3_theme';
+
+    const THEMES = [
+      { id: 'minimal', name: '極簡黑白', desc: '純淨低疲勞', primary: '#18181B', secondary: '#52525B', bg: '#FAFAFA' },
+      { id: 'professional', name: '沉穩專業', desc: '深海軍藍 × 芥末黃', primary: '#1E3A5F', secondary: '#C89B3C', bg: '#F6F8FB' },
+      { id: 'sage', name: '森林鼠尾草', desc: '靜謐綠意 × 柔沙', primary: '#2D5240', secondary: '#8CA686', bg: '#F5F8F6' },
+      { id: 'warm', name: '暖陽奶茶', desc: '溫潤可可 × 焦糖', primary: '#5C4033', secondary: '#C29166', bg: '#FAF7F2' },
+      { id: 'lavender', name: '暮霧紫灰', desc: '深暮紫 × 薰衣草', primary: '#3F3666', secondary: '#8E82BD', bg: '#F7F7FB' }
+    ];
+
+    function getSavedTheme() {
+      try {
+        const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+        if (saved && THEMES.some(t => t.id === saved)) return saved;
+      } catch (e) {}
+      return document.documentElement.getAttribute('data-theme') || 'minimal';
+    }
+
+    function applyTheme(themeId, showNotification = false) {
+      const theme = THEMES.find(t => t.id === themeId) || THEMES[0];
+      document.documentElement.setAttribute('data-theme', theme.id);
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, theme.id);
+      } catch (e) {}
+
+      renderThemeSwitchers(theme.id);
+      if (showNotification) {
+        showToast(`已切換主題：${theme.name}`, 'info');
+      }
+    }
+
+    function renderThemeSwitchers(activeId) {
+      const activeTheme = THEMES.find(t => t.id === activeId) || THEMES[0];
+
+      // 1. 更新側邊欄名稱與色票
+      const sideName = document.getElementById('sidebar-theme-name');
+      if (sideName) sideName.textContent = activeTheme.name;
+
+      const swatchesEl = document.getElementById('sidebar-theme-swatches');
+      if (swatchesEl) {
+        swatchesEl.innerHTML = THEMES.map(t => {
+          const isActive = t.id === activeTheme.id;
+          return `
+            <button
+              type="button"
+              onclick="applyTheme('${t.id}', true)"
+              title="${escapeHtml(t.name)}（${escapeHtml(t.desc)}）"
+              class="group relative flex h-7 w-full items-center justify-center rounded-lg border transition ${
+                isActive ? 'bg-white shadow-xs' : 'border-transparent hover:bg-white/70'
+              }"
+              style="${isActive ? `border-color:${t.primary}; box-shadow: 0 0 0 1px ${t.primary}22;` : ''}"
+            >
+              <span
+                class="h-4 w-4 rounded-full border border-black/10 transition-transform group-hover:scale-110"
+                style="background: linear-gradient(135deg, ${t.primary} 55%, ${t.secondary} 55%);"
+              ></span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      // 2. 更新頂部快速切換鈕與彈出選單
+      const topDot = document.getElementById('topbar-theme-dot');
+      const topLabel = document.getElementById('topbar-theme-label');
+      if (topDot) {
+        topDot.style.background = `linear-gradient(135deg, ${activeTheme.primary} 55%, ${activeTheme.secondary} 55%)`;
+      }
+      if (topLabel) {
+        topLabel.textContent = activeTheme.name;
+      }
+
+      const topList = document.getElementById('topbar-theme-list');
+      if (topList) {
+        topList.innerHTML = THEMES.map(t => {
+          const isActive = t.id === activeTheme.id;
+          return `
+            <button
+              type="button"
+              onclick="applyTheme('${t.id}', true); toggleThemePopover(false);"
+              class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition ${
+                isActive ? 'theme-soft' : 'hover:bg-black/[0.03]'
+              }"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span
+                  class="h-4 w-4 shrink-0 rounded-full border border-black/10"
+                  style="background: linear-gradient(135deg, ${t.primary} 55%, ${t.secondary} 55%);"
+                ></span>
+                <div class="min-w-0">
+                  <div class="theme-text-main truncate text-xs font-medium">${escapeHtml(t.name)}</div>
+                  <div class="theme-text-muted truncate text-[10px] opacity-80">${escapeHtml(t.desc)}</div>
+                </div>
+              </div>
+              ${isActive ? `<svg class="theme-accent-text h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>` : ''}
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
+    function toggleThemePopover(forceState) {
+      const pop = document.getElementById('theme-popover');
+      if (!pop) return;
+      const shouldOpen = typeof forceState === 'boolean' ? forceState : pop.classList.contains('hidden');
+      if (shouldOpen) {
+        pop.classList.remove('hidden');
+      } else {
+        pop.classList.add('hidden');
+      }
+    }
+
+    // 點擊外部關閉頂部主題彈出選單
+    document.addEventListener('click', e => {
+      const wrapper = document.getElementById('topbar-theme-wrapper');
+      if (wrapper && !wrapper.contains(e.target)) {
+        toggleThemePopover(false);
+      }
+    });
+
+    function getDefaultDemoData() {
+      return {
+        projects: [
+          { ID: 'P01', Name: '學業與期末專案', Stage: '進行中', Deadline: '2026-12-25', Budget: 2500 },
+          { ID: 'P02', Name: '工作與副業營運', Stage: '進行中', Deadline: '2026-12-31', Budget: 8000 },
+          { ID: 'P03', Name: '個人生活與健康', Stage: '例行', Deadline: '2026-12-31', Budget: 6000 }
+        ],
+        tasks: [
+          {
+            ID: 'T01',
+            Project: '學業與期末專案',
+            Title: '完成 AI 管家期末簡報與 Demo 彩排',
+            Status: 'PROCESSING',
+            Start_Date: '2026-12-16',
+            Deadline: '2026-12-18',
+            Priority: '高',
+            Scheduled_Slot: '2026-12-17 19:00',
+            Remind_Min: 30,
+            Notes: '確認現場投影與備用截圖'
+          },
+          {
+            ID: 'T02',
+            Project: '學業與期末專案',
+            Title: '繳交跨領域課程模組反思報告',
+            Status: 'TO-DO',
+            Start_Date: '2026-12-17',
+            Deadline: '2026-12-18',
+            Priority: '高',
+            Scheduled_Slot: '未排程',
+            Remind_Min: 15,
+            Notes: ''
+          },
+          {
+            ID: 'T03',
+            Project: '工作與副業營運',
+            Title: '整理本週實習銷售報表與數據核對',
+            Status: 'UNDER REVIEW',
+            Start_Date: '2026-12-15',
+            Deadline: '2026-12-17',
+            Priority: '高',
+            Scheduled_Slot: '2026-12-17 14:00',
+            Remind_Min: 15,
+            Notes: ''
+          },
+          {
+            ID: 'T04',
+            Project: '工作與副業營運',
+            Title: '網拍新品上架與包貨出貨',
+            Status: 'PROCESSING',
+            Start_Date: '2026-12-16',
+            Deadline: '2026-12-20',
+            Priority: '中',
+            Scheduled_Slot: '未排程',
+            Remind_Min: '',
+            Notes: ''
+          },
+          {
+            ID: 'T05',
+            Project: '個人生活與健康',
+            Title: '本週重訓與 10K 練跑計畫',
+            Status: 'DONE',
+            Start_Date: '2026-12-14',
+            Deadline: '2026-12-16',
+            Priority: '中',
+            Scheduled_Slot: '2026-12-16 20:00',
+            Remind_Min: '',
+            Notes: ''
+          },
+          {
+            ID: 'T06',
+            Project: '個人生活與健康',
+            Title: '預約週末咖啡廳與整理年度書單',
+            Status: 'TO-DO',
+            Start_Date: '2026-12-18',
+            Deadline: '2026-12-22',
+            Priority: '低',
+            Scheduled_Slot: '未排程',
+            Remind_Min: '',
+            Notes: ''
+          }
+        ],
+        expenses: [
+          { ID: 'E01', Date: '2026-12-10', Type: '收入', Platform: '公司轉帳', Item: '12 月實習薪資入帳', Amount: 18000, Project: '工作與副業營運' },
+          { ID: 'E02', Date: '2026-12-14', Type: '支出', Platform: 'Google Play', Item: 'Google AI Pro 訂閱', Amount: 180, Project: '學業與期末專案' },
+          { ID: 'E03', Date: '2026-12-15', Type: '支出', Platform: '蝦皮購物', Item: '簡報翻頁筆與列印費', Amount: 450, Project: '學業與期末專案' },
+          { ID: 'E04', Date: '2026-12-15', Type: '支出', Platform: '蝦皮賣家中心', Item: '包裝耗材與廣告儲值', Amount: 2400, Project: '工作與副業營運' },
+          { ID: 'E05', Date: '2026-12-16', Type: '支出', Platform: '麥當勞 APP', Item: '午餐餐點', Amount: 205, Project: '個人生活與健康' },
+          { ID: 'E06', Date: '2026-12-16', Type: '支出', Platform: '誠品書店', Item: '年度閱讀書單購書', Amount: 420, Project: '個人生活與健康' },
+          { ID: 'E07', Date: '2026-12-17', Type: '支出', Platform: '7-ELEVEN', Item: '美式咖啡與點心', Amount: 115, Project: '個人生活與健康' }
+        ]
+      };
+    }
+
+    let memoryFallbackStore = null;
+
+    function readSandboxData() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.projects) && Array.isArray(parsed.tasks) && Array.isArray(parsed.expenses)) {
+            memoryFallbackStore = parsed;
+            return parsed;
+          }
+        }
+      } catch (e) {
+        // localStorage 遭停用或受限時改用記憶體暫存
+      }
+      if (!memoryFallbackStore) {
+        memoryFallbackStore = getDefaultDemoData();
+        writeSandboxData(memoryFallbackStore);
+      }
+      return memoryFallbackStore;
+    }
+
+    function writeSandboxData(data) {
+      memoryFallbackStore = data;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {
+        // 忽略受限瀏覽器的儲存例外，維持記憶體運行
+      }
+    }
+
+    function persistCurrentState() {
+      writeSandboxData({
+        projects: state.projects,
+        tasks: state.tasks,
+        expenses: state.expenses
+      });
+    }
+
+    const STATUS_COLUMNS = [
+      { key: 'TO-DO', label: 'TO-DO', pillClass: 'bg-zinc-100 text-zinc-600 border-zinc-200/80', barClass: 'bg-zinc-200/90 border-zinc-400 text-zinc-800' },
+      { key: 'PROCESSING', label: 'PROCESSING', pillClass: 'bg-sky-50 text-sky-700 border-sky-200/80', barClass: 'bg-sky-100 border-sky-400 text-sky-900' },
+      { key: 'UNDER REVIEW', label: 'UNDER REVIEW', pillClass: 'bg-amber-50 text-amber-700 border-amber-200/80', barClass: 'bg-amber-100 border-amber-400 text-amber-900' },
+      { key: 'DONE', label: 'DONE', pillClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80', barClass: 'bg-emerald-100 border-emerald-400 text-emerald-900' }
+    ];
+
+    const state = {
+      projects: [],
+      tasks: [],
+      expenses: [],
+      currentTab: 'overview',
+      ganttScale: 'month', // 'week' | 'month' | 'quarter'
+      ganttStart: null,
+      draggedTaskId: null,
+      confirmResolver: null,
+      editingTaskId: null
+    };
+
+    // 初始化甘特圖起始日
+    function initGanttStart(scale) {
+      const today = getTodayLocal();
+      const offsetMap = { week: -2, month: -5, quarter: -10 };
+      state.ganttStart = addDays(today, offsetMap[scale] ?? -5);
+    }
+
+    // ---------------------------------------------------------
+    // 工具函式
+    // ---------------------------------------------------------
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getTodayLocal() {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function parseDate(val) {
+      if (!val) return null;
+      if (val instanceof Date && !isNaN(val)) {
+        return new Date(val.getFullYear(), val.getMonth(), val.getDate());
+      }
+      const str = String(val).trim();
+      if (!str) return null;
+      const m = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (m) {
+        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      }
+      const d = new Date(str);
+      if (!isNaN(d)) {
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      }
+      return null;
+    }
+
+    function addDays(date, days) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      d.setDate(d.getDate() + days);
+      return d;
+    }
+
+    function diffDays(a, b) {
+      const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+      const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+      return Math.round((utcA - utcB) / 86400000);
+    }
+
+    function formatDateYMD(date) {
+      if (!date) return '';
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDateShort(date) {
+      if (!date) return '';
+      return `${date.getMonth() + 1}/${date.getDate()}`;
+    }
+
+    function parseNumber(val) {
+      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      if (!val) return 0;
+      const cleaned = String(val).replace(/[^0-9.-]/g, '');
+      const num = Number(cleaned);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function formatCurrency(num) {
+      return Math.round(num).toLocaleString('zh-TW');
+    }
+
+    function normalizeStatus(status) {
+      const s = String(status || 'TO-DO').trim().toUpperCase();
+      if (STATUS_COLUMNS.some(c => c.key === s)) return s;
+      return 'TO-DO';
+    }
+
+    function getStatusMeta(status) {
+      const key = normalizeStatus(status);
+      return STATUS_COLUMNS.find(c => c.key === key) || STATUS_COLUMNS[0];
+    }
+
+    function getPriorityMeta(priority) {
+      const p = String(priority || '').trim().toLowerCase();
+      if (['high', '高', 'p1', 'urgent', '緊急'].includes(p)) {
+        return { isHigh: true, label: priority || '高', cls: 'bg-rose-50 text-rose-700 border-rose-200/70' };
+      }
+      if (['medium', '中', 'p2', 'normal'].includes(p)) {
+        return { isHigh: false, label: priority || '中', cls: 'bg-amber-50 text-amber-700 border-amber-200/70' };
+      }
+      if (!p) {
+        return { isHigh: false, label: '', cls: '' };
+      }
+      return { isHigh: false, label: priority, cls: 'bg-zinc-100 text-zinc-600 border-zinc-200/70' };
+    }
+
+    function generateNextId(prefix, list) {
+      let maxNum = 0;
+      list.forEach(item => {
+        const m = String(item.ID || '').match(/\d+/);
+        if (m) {
+          const n = Number(m[0]);
+          if (n > maxNum) maxNum = n;
+        }
+      });
+      return `${prefix}${String(maxNum + 1).padStart(2, '0')}`;
+    }
+
+    function setConnectionStatus(status, message) {
+      const dot = document.getElementById('conn-dot');
+      const text = document.getElementById('conn-text');
+      dot.className = 'h-2 w-2 rounded-full';
+      if (status === 'loading') {
+        dot.classList.add('bg-amber-400', 'animate-pulse-soft');
+        text.textContent = message || '同步資料中...';
+      } else if (status === 'error') {
+        dot.classList.add('bg-rose-500');
+        text.textContent = message || '異常';
+      } else {
+        dot.classList.add('bg-emerald-500');
+        text.textContent = message || 'Demo 沙盒模式';
+        const now = new Date();
+        document.getElementById('last-sync-time').textContent =
+          `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const palette = {
+        success: 'border-emerald-200 bg-white text-zinc-900',
+        error: 'border-rose-200 bg-white text-rose-800',
+        info: 'theme-card theme-text-main'
+      }[type] || 'theme-card theme-text-main';
+
+      const dot = {
+        success: 'bg-emerald-500',
+        error: 'bg-rose-500',
+        info: ''
+      }[type];
+
+      const dotStyle = type === 'info' ? 'style="background-color: var(--accent-primary);"' : '';
+
+      el.className = `pointer-events-auto flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-lg transition-all duration-200 ${palette}`;
+      el.innerHTML = `<span class="h-2 w-2 shrink-0 rounded-full ${dot}" ${dotStyle}></span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-1');
+        setTimeout(() => el.remove(), 200);
+      }, 3600);
+    }
+
+    function showConfirm(message, title = '確認刪除', okText = '確認刪除') {
+      return new Promise(resolve => {
+        state.confirmResolver = resolve;
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        document.getElementById('confirm-ok-btn').textContent = okText;
+        const modal = document.getElementById('modal-confirm');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+    }
+
+    function resolveConfirm(result) {
+      const modal = document.getElementById('modal-confirm');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (state.confirmResolver) {
+        state.confirmResolver(result);
+        state.confirmResolver = null;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 導覽切換與 Modal / Drawer 控制
+    // ---------------------------------------------------------
+    function switchTab(tab) {
+      state.currentTab = tab;
+      ['overview', 'kanban', 'finance'].forEach(key => {
+        const view = document.getElementById(`view-${key}`);
+        if (key === tab) {
+          view.classList.remove('hidden');
+        } else {
+          view.classList.add('hidden');
+        }
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === tab;
+        if (active) {
+          btn.classList.add('is-active');
+        } else {
+          btn.classList.remove('is-active');
+        }
+      });
+
+      toggleMobileSidebar(false);
+    }
+
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('mobile-backdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function populateProjectSelects(extraProject = '') {
+      const names = new Set(state.projects.map(p => String(p.Name || '').trim()).filter(Boolean));
+      if (extraProject && String(extraProject).trim()) {
+        names.add(String(extraProject).trim());
+      }
+      const optionsHtml = `<option value="">一般 / 無指定</option>` +
+        Array.from(names).map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+
+      const taskSel = document.getElementById('task-project-select');
+      const finSel = document.getElementById('finance-project-select');
+      const detailSel = document.getElementById('detail-Project');
+      if (taskSel) taskSel.innerHTML = optionsHtml;
+      if (finSel) finSel.innerHTML = optionsHtml;
+      if (detailSel) detailSel.innerHTML = optionsHtml;
+    }
+
+    function openTaskModal() {
+      populateProjectSelects();
+      document.getElementById('form-task').reset();
+      const modal = document.getElementById('modal-task');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openFinanceModal() {
+      populateProjectSelects();
+      document.getElementById('form-finance').reset();
+      document.getElementById('finance-date-input').value = formatDateYMD(getTodayLocal());
+      const modal = document.getElementById('modal-finance');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // ---------------------------------------------------------
+    // 任務詳情與筆記 Drawer (全小寫底線 payload + 樂觀更新 + localStorage 同步)
+    // ---------------------------------------------------------
+    function openTaskDetail(taskId) {
+      const task = state.tasks.find(t => String(t.ID) === String(taskId));
+      if (!task) return;
+
+      state.editingTaskId = task.ID;
+      const projVal = String(task.Project || '').trim();
+      populateProjectSelects(projVal);
+
+      document.getElementById('detail-task-id').value = task.ID;
+      document.getElementById('detail-task-id-badge').textContent = `#${task.ID}`;
+      document.getElementById('detail-Title').value = task.Title || '';
+      document.getElementById('detail-Project').value = projVal;
+      document.getElementById('detail-Status').value = normalizeStatus(task.Status);
+
+      const sDate = parseDate(task.Start_Date);
+      const dDate = parseDate(task.Deadline);
+      document.getElementById('detail-Start_Date').value = sDate ? formatDateYMD(sDate) : '';
+      document.getElementById('detail-Deadline').value = dDate ? formatDateYMD(dDate) : '';
+
+      // 處理 Priority 下拉值，保留原有自訂值不流失
+      const prioSelect = document.getElementById('detail-Priority');
+      const rawPrio = String(task.Priority || '').trim();
+      Array.from(prioSelect.options).forEach(opt => {
+        if (!['', '高', '中', '低'].includes(opt.value)) opt.remove();
+      });
+      if (rawPrio && !['', '高', '中', '低'].includes(rawPrio)) {
+        const customOpt = document.createElement('option');
+        customOpt.value = rawPrio;
+        customOpt.textContent = rawPrio;
+        prioSelect.appendChild(customOpt);
+      }
+      prioSelect.value = rawPrio;
+
+      document.getElementById('detail-Scheduled_Slot').value = task.Scheduled_Slot || '';
+      document.getElementById('detail-Remind_Min').value =
+        (task.Remind_Min !== undefined && task.Remind_Min !== null && String(task.Remind_Min).trim() !== '')
+          ? task.Remind_Min
+          : '';
+      document.getElementById('detail-Notes').value = task.Notes ?? task.notes ?? '';
+
+      const drawer = document.getElementById('drawer-task-detail');
+      drawer.classList.remove('hidden');
+      drawer.classList.add('flex');
+    }
+
+    function closeTaskDetail() {
+      const drawer = document.getElementById('drawer-task-detail');
+      drawer.classList.add('hidden');
+      drawer.classList.remove('flex');
+      state.editingTaskId = null;
+    }
+
+    function submitTaskDetail(e) {
+      e.preventDefault();
+
+      const currentTaskId = state.editingTaskId || document.getElementById('detail-task-id').value;
+      const fd = new FormData(e.target);
+      const remindRaw = String(fd.get('Remind_Min') || '').trim();
+
+      // 嚴格使用全小寫底線鍵名組裝 payload
+      const payload = {
+        project: String(fd.get('Project') || '').trim(),
+        title: String(fd.get('Title') || '').trim(),
+        status: String(fd.get('Status') || 'TO-DO'),
+        start_date: String(fd.get('Start_Date') || ''),
+        deadline: String(fd.get('Deadline') || ''),
+        priority: String(fd.get('Priority') || '').trim(),
+        scheduled_slot: String(fd.get('Scheduled_Slot') || '').trim(),
+        remind_min: remindRaw !== '' ? Number(remindRaw) : '',
+        notes: String(fd.get('Notes') || '')
+      };
+
+      // 樂觀更新並同步寫入 localStorage
+      const idx = state.tasks.findIndex(t => String(t.ID) === String(currentTaskId));
+      if (idx !== -1) {
+        state.tasks[idx] = {
+          ...state.tasks[idx],
+          Project: payload.project,
+          Title: payload.title,
+          Status: payload.status,
+          Start_Date: payload.start_date,
+          Deadline: payload.deadline,
+          Priority: payload.priority,
+          Scheduled_Slot: payload.scheduled_slot,
+          Remind_Min: payload.remind_min,
+          Notes: payload.notes
+        };
+        persistCurrentState();
+        renderAll({
+          projects: state.projects,
+          tasks: state.tasks,
+          expenses: state.expenses
+        });
+      }
+
+      const btn = document.getElementById('btn-save-task-detail');
+      btn.disabled = true;
+      btn.textContent = '儲存中...';
+
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = '儲存變更';
+        closeTaskDetail();
+        showToast('任務詳情與筆記已更新 (LocalStorage)', 'success');
+        loadData();
+      }, 160);
+    }
+
+    async function deleteFromDetailDrawer() {
+      const taskId = state.editingTaskId;
+      if (!taskId) return;
+      const title = document.getElementById('detail-Title').value || '任務';
+      closeTaskDetail();
+      await handleDeleteRow('Tasks', taskId, title);
+    }
+
+    // ---------------------------------------------------------
+    // 沙盒資料讀寫與重置
+    // ---------------------------------------------------------
+    function loadData() {
+      const btn = document.getElementById('btn-refresh');
+      const icon = document.getElementById('refresh-icon');
+      btn.disabled = true;
+      icon.classList.add('animate-spin');
+      setConnectionStatus('loading', '載入本地資料...');
+
+      setTimeout(() => {
+        const data = readSandboxData();
+        btn.disabled = false;
+        icon.classList.remove('animate-spin');
+        setConnectionStatus('ok', 'Demo 沙盒模式');
+        renderAll(data);
+      }, 120);
+    }
+
+    async function resetDemoData() {
+      const ok = await showConfirm(
+        '確定要清除目前的試玩變更並還原為預設範例資料嗎？',
+        '重置範例資料',
+        '確認重置'
+      );
+      if (!ok) return;
+
+      const fresh = getDefaultDemoData();
+      writeSandboxData(fresh);
+      clearConsole();
+      renderAll(fresh);
+      setConnectionStatus('ok', 'Demo 沙盒模式');
+      showToast('已重置為預設範例資料', 'success');
+    }
+
+    function renderAll(data) {
+      const safe = data || {};
+      state.projects = Array.isArray(safe.projects) ? safe.projects : [];
+      state.tasks = Array.isArray(safe.tasks) ? safe.tasks : [];
+      state.expenses = Array.isArray(safe.expenses) ? safe.expenses : [];
+
+      renderOverview();
+      renderGantt();
+      renderKanban();
+      renderFinance();
+    }
+
+    // ---------------------------------------------------------
+    // 頂部 AI Command Bar 本地智慧解析引擎 (Demo 模擬)
+    // ---------------------------------------------------------
+    function parseNaturalLanguageCommand(rawText) {
+      const text = rawText.trim();
+      const today = getTodayLocal();
+
+      // 偵測金額數字（排除日期/時間/提前提醒數字）
+      const cleanForAmount = text
+        .replace(/提前\s*\d+\s*分(鐘)?/g, '')
+        .replace(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/g, '')
+        .replace(/(上午|早上|中午|下午|晚上)?\s*\d{1,2}\s*[點:：]\s*\d{0,2}\s*分?/g, '');
+
+      const amountMatch = cleanForAmount.match(/(\d+(?:\.\d+)?)/);
+      const hasTaskKeyword = /(提醒|開會|會議|報告|簡報|作業|繳交|預約|整理|複習|安排|待辦|任務|計畫|彩排|明天|後天|今天|下週|點)/.test(text);
+      const hasIncomeKeyword = /(入帳|薪資|收入|家教|獎金|進帳|收款|賺|分紅|退款)/.test(text);
+      const hasExpenseKeyword = /(買|購|花|支出|付|吃|喝|訂|餐|咖啡|書|車資|訂閱|費)/.test(text);
+
+      // 輔助推斷關聯專案
+      let inferredProject = '';
+      if (/(報告|簡報|課程|期末|學業|論文|作業|教授|考試)/.test(text)) {
+        inferredProject = '學業與期末專案';
+      } else if (/(實習|銷售|網拍|出貨|客戶|開會|會議|薪資|副業|工作|專案)/.test(text)) {
+        inferredProject = '工作與副業營運';
+      } else if (/(咖啡|餐|吃|書|健身|重訓|跑步|生活|健康|飲料)/.test(text)) {
+        inferredProject = '個人生活與健康';
+      }
+
+      // 1. 若為收支指令
+      if (amountMatch && (hasIncomeKeyword || hasExpenseKeyword || !hasTaskKeyword)) {
+        const amount = Number(amountMatch[1]);
+        const isIncome = hasIncomeKeyword && !hasExpenseKeyword;
+        let itemTitle = cleanForAmount
+          .replace(amountMatch[0], '')
+          .replace(/(元|塊|NT\$|\$)/gi, '')
+          .trim();
+        if (!itemTitle) itemTitle = isIncome ? '其他收入' : '日常消費';
+
+        const newExpense = {
+          ID: generateNextId('E', state.expenses),
+          Date: formatDateYMD(today),
+          Type: isIncome ? '收入' : '支出',
+          Platform: isIncome ? '帳戶入帳' : 'AI 快速記帳',
+          Item: itemTitle,
+          Amount: amount,
+          Project: inferredProject || '個人生活與健康'
+        };
+        state.expenses.push(newExpense);
+        persistCurrentState();
+        return `已記錄${newExpense.Type}：「${newExpense.Item}」$${formatCurrency(amount)}`;
+      }
+
+      // 2. 若為任務 / 提醒指令
+      let targetDate = today;
+      if (/後天/.test(text)) {
+        targetDate = addDays(today, 2);
+      } else if (/明天/.test(text)) {
+        targetDate = addDays(today, 1);
+      } else if (/大後天/.test(text)) {
+        targetDate = addDays(today, 3);
+      }
+
+      let slotStr = '未排程';
+      const timeMatch = text.match(/(上午|早上|中午|下午|晚上)?\s*(\d{1,2})\s*[點:：]\s*(\d{1,2})?/);
+      if (timeMatch) {
+        let hour = Number(timeMatch[2]);
+        const min = timeMatch[3] ? Number(timeMatch[3]) : 0;
+        const period = timeMatch[1] || '';
+        if (/(下午|晚上)/.test(period) && hour < 12) hour += 12;
+        if (/中午/.test(period) && hour < 11) hour += 12;
+        slotStr = `${formatDateYMD(targetDate)} ${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+      }
+
+      const remindMatch = text.match(/提前\s*(\d+)\s*分/);
+      const remindMin = remindMatch ? Number(remindMatch[1]) : '';
+
+      let priority = '中';
+      if (/(緊急|高優先|重要|趕快|馬上)/.test(text)) priority = '高';
+      else if (/(不急|低優先|有空)/.test(text)) priority = '低';
+
+      let cleanTitle = text
+        .replace(/[，,]\s*提前\s*\d+\s*分(鐘)?提醒/g, '')
+        .replace(/提前\s*\d+\s*分(鐘)?提醒/g, '')
+        .trim();
+      if (!cleanTitle) cleanTitle = text;
+
+      const newTask = {
+        ID: generateNextId('T', state.tasks),
+        Project: inferredProject || '學業與期末專案',
+        Title: cleanTitle,
+        Status: 'TO-DO',
+        Start_Date: formatDateYMD(today),
+        Deadline: formatDateYMD(targetDate),
+        Priority: priority,
+        Scheduled_Slot: slotStr,
+        Remind_Min: remindMin,
+        Notes: '由 AI 指令列建立'
+      };
+      state.tasks.push(newTask);
+      persistCurrentState();
+      return `已建立任務：「${newTask.Title}」${slotStr !== '未排程' ? `（排程 ${slotStr}）` : ''}`;
+    }
+
+    function handleCommandSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('command-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const btn = document.getElementById('btn-command-submit');
+      const btnText = document.getElementById('command-submit-text');
+      input.disabled = true;
+      btn.disabled = true;
+      btnText.textContent = 'AI 解析中...';
+
+      setTimeout(() => {
+        const msg = parseNaturalLanguageCommand(text);
+        input.disabled = false;
+        btn.disabled = false;
+        btnText.textContent = '送出指令';
+        input.value = '';
+        showToast(msg, 'success');
+        loadData();
+      }, 450);
+    }
+
+    // 語音輸入提示按鈕
+    function focusVoiceTip() {
+      const input = document.getElementById('command-input');
+      if (input) input.focus();
+      showToast('請按 Win+H（Windows）或使用手機鍵盤麥克風／Siri 直接口述輸入', 'info');
+    }
+
+    // 同步 Gmail 訂單 (Demo 模擬)
+    function handleSyncGmail() {
+      const btn = document.getElementById('btn-sync-gmail');
+      const txt = document.getElementById('sync-gmail-text');
+      btn.disabled = true;
+      txt.textContent = '同步中...';
+
+      setTimeout(() => {
+        btn.disabled = false;
+        txt.textContent = '手動同步 Gmail 訂單';
+
+        const mockOrderTitle = 'Type-C 多合一轉接器 (Gmail 匯入)';
+        const alreadySynced = state.expenses.some(ex => ex.Item === mockOrderTitle);
+
+        if (alreadySynced) {
+          showToast('Gmail 訂單已為最新狀態，無重複匯入', 'info');
+        } else {
+          state.expenses.push({
+            ID: generateNextId('E', state.expenses),
+            Date: formatDateYMD(getTodayLocal()),
+            Type: '支出',
+            Platform: 'PChome 24h',
+            Item: mockOrderTitle,
+            Amount: 590,
+            Project: '學業與期末專案'
+          });
+          persistCurrentState();
+          showToast('已從 Gmail 模擬同步 1 筆新訂單（PChome 24h $590）', 'success');
+          loadData();
+        }
+      }, 550);
+    }
+
+    // Console 展開 / 收合控制 (預設 max-h-20，執行/產生日誌時自動展開為 max-h-60)
+    function setConsoleExpanded(expanded) {
+      const consoleBody = document.getElementById('agent-console-body');
+      if (!consoleBody) return;
+      if (expanded) {
+        consoleBody.classList.remove('max-h-20', 'py-2.5');
+        consoleBody.classList.add('max-h-60', 'py-3.5');
+      } else {
+        consoleBody.classList.remove('max-h-60', 'py-3.5');
+        consoleBody.classList.add('max-h-20', 'py-2.5');
+      }
+    }
+
+    // AI Agent 排程優化 (Demo 模擬運算)
+    function handleOptimizeSchedule() {
+      const btn = document.getElementById('btn-optimize-schedule');
+      const txt = document.getElementById('optimize-btn-text');
+      const badge = document.getElementById('console-status-badge');
+      const consoleBody = document.getElementById('agent-console-body');
+
+      btn.disabled = true;
+      txt.textContent = 'AI 排程運算中...';
+      badge.textContent = 'RUNNING';
+      badge.className = 'font-mono text-[11px] text-sky-400 animate-pulse';
+
+      setConsoleExpanded(true);
+      const ts = new Date().toTimeString().slice(0, 8);
+      consoleBody.innerHTML = `<div class="text-sky-400">[${ts}] ⠋ AI Agent 正在分析任務優先順序、截止日與可用時段...</div>`;
+
+      setTimeout(() => {
+        btn.disabled = false;
+        txt.textContent = 'AI Agent 排程優化';
+        badge.textContent = 'COMPLETED';
+        badge.className = 'font-mono text-[11px] text-emerald-400';
+
+        const logs = [];
+        const pending = state.tasks.filter(t => normalizeStatus(t.Status) !== 'DONE');
+        logs.push(`掃描待完成任務共 ${pending.length} 筆，依優先級 (高 > 中 > 低) 與截止日進行排序...`);
+
+        const unscheduled = pending.filter(t => !t.Scheduled_Slot || t.Scheduled_Slot === '未排程');
+        const prioScore = p => (getPriorityMeta(p).isHigh ? 3 : (String(p).includes('中') || /med/i.test(p) ? 2 : 1));
+        unscheduled.sort((a, b) => prioScore(b.Priority) - prioScore(a.Priority));
+
+        const slotCandidates = ['10:00', '15:30', '20:30', '11:00', '16:00'];
+        const today = getTodayLocal();
+
+        if (unscheduled.length === 0) {
+          logs.push('目前所有未完成任務皆已配置排程時段，無須重複調整。');
+          logs.push('建議維持「高優先」任務之集中專注時段（每日 14:00 - 17:00）。');
+        } else {
+          unscheduled.forEach((task, idx) => {
+            const targetDate = addDays(today, idx === 0 ? 0 : (idx === 1 ? 1 : 2));
+            const assignedSlot = `${formatDateYMD(targetDate)} ${slotCandidates[idx % slotCandidates.length]}`;
+            task.Scheduled_Slot = assignedSlot;
+            if (!task.Remind_Min && getPriorityMeta(task.Priority).isHigh) {
+              task.Remind_Min = 15;
+            }
+            logs.push(`✓ 已排程 [${task.ID}]「${task.Title}」→ ${assignedSlot}（優先級：${task.Priority || '一般'}）`);
+          });
+          persistCurrentState();
+        }
+
+        logs.push('排程優化完成，已同步更新本地工作區資料。');
+        renderConsoleLogs(logs);
+        showToast('AI 排程優化完成', 'success');
+        loadData();
+      }, 650);
+    }
+
+    function renderConsoleLogs(logs, isError = false) {
+      const consoleBody = document.getElementById('agent-console-body');
+      setConsoleExpanded(true);
+      const ts = new Date().toTimeString().slice(0, 8);
+      const lines = logs.filter(l => String(l).trim() !== '').map(line => {
+        const text = escapeHtml(String(line));
+        const color = isError || /error|fail|錯誤/i.test(text)
+          ? 'text-rose-400'
+          : (/success|done|完成|優化|已排程|✓/i.test(text) ? 'text-emerald-400' : 'text-zinc-300');
+        return `<div class="${color}"><span class="text-zinc-600">[${ts}]</span> ${text}</div>`;
+      });
+      consoleBody.innerHTML = lines.length ? lines.join('') : `<div class="text-zinc-500">[${ts}] 無輸出日誌</div>`;
+      consoleBody.scrollTop = consoleBody.scrollHeight;
+    }
+
+    function clearConsole() {
+      document.getElementById('console-status-badge').textContent = 'IDLE';
+      document.getElementById('console-status-badge').className = 'font-mono text-[11px] text-zinc-500';
+      document.getElementById('agent-console-body').innerHTML = `<div class="text-zinc-500">// 等待執行「AI Agent 排程優化」...</div>`;
+      setConsoleExpanded(false);
+    }
+
+    // 樂觀更新任務狀態 + 寫入 localStorage
+    function moveTaskStatus(taskId, newStatus) {
+      const idx = state.tasks.findIndex(t => String(t.ID) === String(taskId));
+      if (idx === -1) return;
+
+      const prevStatus = normalizeStatus(state.tasks[idx].Status);
+      const targetStatus = normalizeStatus(newStatus);
+      if (prevStatus === targetStatus) return;
+
+      state.tasks[idx].Status = targetStatus;
+      persistCurrentState();
+      renderKanban();
+      renderOverview();
+      renderGantt();
+      showToast(`已更新狀態為 ${targetStatus}`, 'success');
+    }
+
+    // 刪除資料 (Tasks / Expenses)
+    async function handleDeleteRow(sheetName, id, label) {
+      const ok = await showConfirm(`確定要刪除「${label}」嗎？此動作將從本地沙盒中移除該筆資料。`, '確認刪除', '確認刪除');
+      if (!ok) return;
+
+      if (sheetName === 'Tasks') {
+        state.tasks = state.tasks.filter(t => String(t.ID) !== String(id));
+      } else if (sheetName === 'Expenses') {
+        state.expenses = state.expenses.filter(ex => String(ex.ID) !== String(id));
+      }
+
+      persistCurrentState();
+      renderOverview();
+      renderGantt();
+      renderKanban();
+      renderFinance();
+      showToast('資料已刪除', 'success');
+    }
+
+    // 手動新增任務
+    function submitTaskForm(e) {
+      e.preventDefault();
+
+      const form = e.target;
+      const fd = new FormData(form);
+      const remindVal = fd.get('Remind_Min');
+      const newTask = {
+        ID: generateNextId('T', state.tasks),
+        Title: String(fd.get('Title') || '').trim(),
+        Project: String(fd.get('Project') || '').trim(),
+        Status: String(fd.get('Status') || 'TO-DO'),
+        Start_Date: String(fd.get('Start_Date') || ''),
+        Deadline: String(fd.get('Deadline') || ''),
+        Priority: String(fd.get('Priority') || '中'),
+        Scheduled_Slot: String(fd.get('Scheduled_Slot') || '').trim() || '未排程',
+        Remind_Min: remindVal ? Number(remindVal) : '',
+        Notes: ''
+      };
+
+      const btn = document.getElementById('btn-submit-task');
+      btn.disabled = true;
+      btn.textContent = '儲存中...';
+
+      state.tasks.push(newTask);
+      persistCurrentState();
+
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = '建立任務';
+        closeModal('modal-task');
+        showToast('已新增任務', 'success');
+        loadData();
+      }, 150);
+    }
+
+    // 手動新增收支
+    function submitFinanceForm(e) {
+      e.preventDefault();
+
+      const form = e.target;
+      const fd = new FormData(form);
+      const itemType = String(fd.get('entryType') || 'EXPENSE'); // 'EXPENSE' | 'INCOME'
+      const newExpense = {
+        ID: generateNextId('E', state.expenses),
+        Date: String(fd.get('Date') || ''),
+        Type: itemType === 'INCOME' ? '收入' : '支出',
+        Platform: String(fd.get('Platform') || '').trim() || '手動紀錄',
+        Item: String(fd.get('Item') || '').trim(),
+        Amount: Number(fd.get('Amount') || 0),
+        Project: String(fd.get('Project') || '').trim()
+      };
+
+      const btn = document.getElementById('btn-submit-finance');
+      btn.disabled = true;
+      btn.textContent = '儲存中...';
+
+      state.expenses.push(newExpense);
+      persistCurrentState();
+
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = '儲存紀錄';
+        closeModal('modal-finance');
+        showToast(`已新增${newExpense.Type}紀錄`, 'success');
+        loadData();
+      }, 150);
+    }
+
+    // ---------------------------------------------------------
+    // 頁面一渲染：總覽 Bento 摘要卡
+    // ---------------------------------------------------------
+    function renderOverview() {
+      const today = getTodayLocal();
+      const tasks = state.tasks;
+      const expenses = state.expenses;
+
+      // 1. Bento 1: 待完成與高優先
+      const pendingTasks = tasks.filter(t => normalizeStatus(t.Status) !== 'DONE');
+      const doneCount = tasks.length - pendingTasks.length;
+      const highPending = pendingTasks.filter(t => getPriorityMeta(t.Priority).isHigh).length;
+
+      document.getElementById('bento-pending-count').textContent = pendingTasks.length;
+      document.getElementById('bento-high-priority').textContent = `高優先 ${highPending} 筆`;
+      document.getElementById('bento-tasks-sub').textContent = `已完成 ${doneCount} / 共 ${tasks.length} 項任務`;
+
+      // 2. Bento 2: 本期收支淨額
+      let totalInc = 0;
+      let totalExp = 0;
+      expenses.forEach(ex => {
+        const amt = parseNumber(ex.Amount);
+        if (String(ex.Type || '').trim() === '收入') {
+          totalInc += amt;
+        } else {
+          totalExp += amt;
+        }
+      });
+      const net = totalInc - totalExp;
+      const netEl = document.getElementById('bento-net-amount');
+      netEl.textContent = `${net < 0 ? '-' : ''}$${formatCurrency(Math.abs(net))}`;
+      netEl.className = `text-2xl font-semibold tracking-tight tabular-nums ${net < 0 ? 'text-rose-700' : 'theme-text-main'}`;
+      document.getElementById('bento-income-sub').textContent = `收入 +$${formatCurrency(totalInc)}`;
+      document.getElementById('bento-expense-sub').textContent = `支出 -$${formatCurrency(totalExp)}`;
+
+      // 3. Bento 3: 最近即將到期任務警示
+      const tasksWithDeadline = pendingTasks
+        .map(t => ({ task: t, d: parseDate(t.Deadline) }))
+        .filter(item => item.d !== null)
+        .sort((a, b) => a.d - b.d);
+
+      const urgentCard = document.getElementById('bento-urgent-card');
+      const urgentBadge = document.getElementById('bento-urgent-badge');
+      const urgentTitle = document.getElementById('bento-urgent-title');
+      const urgentMeta = document.getElementById('bento-urgent-meta');
+
+      if (tasksWithDeadline.length > 0) {
+        const nearest = tasksWithDeadline[0];
+        const daysLeft = diffDays(nearest.d, today);
+        urgentTitle.textContent = nearest.task.Title || '未命名任務';
+        const projLabel = nearest.task.Project ? `[${nearest.task.Project}] ` : '';
+        urgentMeta.textContent = `${projLabel}截止日 ${formatDateYMD(nearest.d)}`;
+
+        if (daysLeft < 0) {
+          urgentCard.className = 'rounded-xl border border-rose-200/80 bg-rose-50/40 p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]';
+          urgentBadge.className = 'rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 tabular-nums';
+          urgentBadge.textContent = `已逾期 ${Math.abs(daysLeft)} 天`;
+        } else if (daysLeft <= 3) {
+          urgentCard.className = 'theme-card rounded-xl border border-rose-200/70 p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]';
+          urgentBadge.className = 'rounded-md border border-rose-200/80 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 tabular-nums';
+          urgentBadge.textContent = daysLeft === 0 ? '今天到期' : `剩餘 ${daysLeft} 天`;
+        } else {
+          urgentCard.className = 'theme-card rounded-xl border p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]';
+          urgentBadge.className = 'rounded-md border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums';
+          urgentBadge.textContent = `剩餘 ${daysLeft} 天`;
+        }
+      } else {
+        urgentCard.className = 'theme-card rounded-xl border p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]';
+        urgentBadge.className = 'theme-pill rounded-md px-2 py-0.5 text-[11px] font-medium';
+        urgentBadge.textContent = '無迫近';
+        urgentTitle.textContent = '尚無即將到期任務';
+        urgentMeta.textContent = '目前無設定截止日之待辦事項';
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 互動式甘特圖 (Gantt Chart)
+    // ---------------------------------------------------------
+    function setGanttScale(scale) {
+      state.ganttScale = scale;
+      initGanttStart(scale);
+      renderGantt();
+    }
+
+    function panGantt(direction) {
+      const stepMap = { week: 7, month: 15, quarter: 30 };
+      const step = stepMap[state.ganttScale] || 15;
+      state.ganttStart = addDays(state.ganttStart, direction * step);
+      renderGantt();
+    }
+
+    function resetGanttToday() {
+      initGanttStart(state.ganttScale);
+      renderGantt();
+    }
+
+    function renderGantt() {
+      if (!state.ganttStart) initGanttStart(state.ganttScale);
+
+      const scaleDaysMap = { week: 7, month: 30, quarter: 90 };
+      const totalDays = scaleDaysMap[state.ganttScale] || 30;
+      const winStart = state.ganttStart;
+      const winEnd = addDays(winStart, totalDays - 1);
+      const today = getTodayLocal();
+
+      // 更新按鈕狀態
+      document.querySelectorAll('.gantt-scale-btn').forEach(btn => {
+        const active = btn.dataset.scale === state.ganttScale;
+        if (active) {
+          btn.classList.add('theme-card', 'theme-accent-text', 'shadow-2xs');
+          btn.classList.remove('theme-text-muted');
+        } else {
+          btn.classList.remove('theme-card', 'theme-accent-text', 'shadow-2xs');
+          btn.classList.add('theme-text-muted');
+        }
+      });
+
+      document.getElementById('gantt-range-label').textContent = `${formatDateYMD(winStart)} ~ ${formatDateYMD(winEnd)}`;
+
+      // 解析有日期之任務並計算與當前視窗的重疊
+      const ganttRows = [];
+      let ongoingCount = 0;
+
+      state.tasks.forEach(t => {
+        let s = parseDate(t.Start_Date);
+        let e = parseDate(t.Deadline);
+        if (!s && !e) return;
+        if (!s) s = e;
+        if (!e) e = s;
+        if (e < s) e = s;
+
+        const overlaps = e >= winStart && s <= winEnd;
+        if (overlaps) {
+          const st = normalizeStatus(t.Status);
+          if (st === 'PROCESSING' || st === 'UNDER REVIEW') {
+            ongoingCount++;
+          }
+          ganttRows.push({ task: t, start: s, end: e, status: st });
+        }
+      });
+
+      document.getElementById('gantt-ongoing-badge').textContent = `Ongoing 負載：${ongoingCount} 筆`;
+
+      const container = document.getElementById('gantt-container');
+
+      if (ganttRows.length === 0) {
+        container.innerHTML = `
+          <div class="theme-text-muted p-10 text-center text-xs">
+            此時間區間內無符合條件的排程任務（請確認任務是否設有 Start_Date 或 Deadline，或切換時間尺度）
+          </div>`;
+        return;
+      }
+
+      // 計算刻度標頭
+      const headers = [];
+      const labelStep = state.ganttScale === 'week' ? 1 : (state.ganttScale === 'month' ? 3 : 7);
+      for (let i = 0; i < totalDays; i++) {
+        const d = addDays(winStart, i);
+        const isToday = diffDays(d, today) === 0;
+        const showText = i % labelStep === 0 || isToday;
+        headers.push({ date: d, isToday, showText, leftPct: (i / totalDays) * 100, widthPct: (1 / totalDays) * 100 });
+      }
+
+      // 今日紅線定位
+      const todayDiff = diffDays(today, winStart);
+      const showTodayLine = todayDiff >= 0 && todayDiff < totalDays;
+      const todayLeftPct = ((todayDiff + 0.5) / totalDays) * 100;
+
+      const minTimelineWidth = state.ganttScale === 'quarter' ? 'min-w-[820px]' : 'min-w-[680px]';
+
+      // 時間軸標頭：上方預留獨立間距放置「今天」標籤，下方專區顯示日期文字，完全不重疊遮字
+      const headerHtml = `
+        <div class="theme-soft-subtle theme-border theme-text-muted flex border-b text-[11px] font-medium">
+          <div class="theme-border flex w-56 shrink-0 items-end border-r px-4 pb-2">任務 / 專案</div>
+          <div class="relative flex-1 ${minTimelineWidth} h-12">
+            ${showTodayLine ? `
+              <div class="pointer-events-none absolute top-0 bottom-0 z-20 flex -translate-x-1/2 flex-col items-center" style="left:${todayLeftPct}%">
+                <span class="mt-1 whitespace-nowrap rounded bg-rose-500 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow-2xs">今天</span>
+                <span class="w-[1.5px] flex-1 bg-rose-400/90"></span>
+              </div>
+            ` : ''}
+            ${headers.map(h => `
+              <div class="theme-border absolute top-5 bottom-0 flex items-center border-l pl-1 tabular-nums ${h.isToday ? 'text-rose-600 font-semibold' : ''}"
+                   style="left:${h.leftPct}%; width:${h.widthPct}%">
+                ${h.showText ? `<span class="whitespace-nowrap">${formatDateShort(h.date)}</span>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      const rowsHtml = ganttRows.map(row => {
+        const clampedStart = row.start < winStart ? winStart : row.start;
+        const clampedEnd = row.end > winEnd ? winEnd : row.end;
+        const leftPct = (diffDays(clampedStart, winStart) / totalDays) * 100;
+        const spanDays = diffDays(clampedEnd, clampedStart) + 1;
+        const widthPct = Math.max((spanDays / totalDays) * 100, (1 / totalDays) * 100);
+        const stMeta = getStatusMeta(row.status);
+        const taskIdSafe = escapeHtml(row.task.ID);
+
+        const tooltip = `${row.task.Title || ''} (${row.task.Project || '無專案'})｜${row.status}｜${formatDateYMD(row.start)} ~ ${formatDateYMD(row.end)}（點擊編輯詳情與筆記）`;
+
+        return `
+          <div class="theme-border flex items-center border-b last:border-b-0 transition-colors hover:bg-black/[0.02]">
+            <div
+              onclick="openTaskDetail('${taskIdSafe}')"
+              title="點擊檢視或編輯任務詳情與筆記"
+              class="theme-border w-56 shrink-0 cursor-pointer border-r px-4 py-2.5 transition-colors hover:bg-black/[0.03]"
+            >
+              <div class="truncate text-xs font-medium ${row.status === 'DONE' ? 'line-through text-zinc-400' : 'theme-text-main'}">
+                ${escapeHtml(row.task.Title || '未命名任務')}
+              </div>
+              <div class="theme-text-muted mt-0.5 flex items-center gap-1.5 text-[11px] opacity-85">
+                <span class="truncate">${escapeHtml(row.task.Project || '一般')}</span>
+                <span>·</span>
+                <span class="shrink-0">${escapeHtml(row.status)}</span>
+              </div>
+            </div>
+
+            <div class="relative flex-1 ${minTimelineWidth} h-12">
+              <!-- 背景格線 -->
+              ${headers.filter((_, idx) => idx % labelStep === 0).map(h => `
+                <div class="pointer-events-none absolute top-0 bottom-0 border-l border-zinc-200/45" style="left:${h.leftPct}%"></div>
+              `).join('')}
+
+              <!-- 今日紅線 -->
+              ${showTodayLine ? `
+                <div class="pointer-events-none absolute top-0 bottom-0 z-10 w-[1.5px] -translate-x-1/2 bg-rose-400/90" style="left:${todayLeftPct}%"></div>
+              ` : ''}
+
+              <!-- 任務進度條 (點擊打開詳情與筆記) -->
+              <div
+                onclick="openTaskDetail('${taskIdSafe}')"
+                title="${escapeHtml(tooltip)}"
+                class="absolute top-1/2 -translate-y-1/2 flex h-7 cursor-pointer items-center overflow-hidden rounded-md border-l-[3px] px-2 text-[11px] font-medium shadow-2xs transition-all hover:brightness-95 ${stMeta.barClass}"
+                style="left:${leftPct}%; width:${widthPct}%"
+              >
+                <span class="truncate">${escapeHtml(row.task.Title || '')}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = headerHtml + rowsHtml;
+    }
+
+    // ---------------------------------------------------------
+    // 頁面二渲染：4 狀態 Kanban 看板 (拖曳切換 + 極簡卡片)
+    // ---------------------------------------------------------
+    function renderKanban() {
+      const board = document.getElementById('kanban-board');
+
+      board.innerHTML = STATUS_COLUMNS.map(col => {
+        const colTasks = state.tasks.filter(t => normalizeStatus(t.Status) === col.key);
+
+        const cardsHtml = colTasks.length === 0
+          ? `<div class="theme-border theme-text-muted rounded-lg border border-dashed py-8 text-center text-xs opacity-75">拖曳任務至此欄</div>`
+          : colTasks.map(task => renderKanbanCard(task)).join('');
+
+        return `
+          <div
+            data-status="${col.key}"
+            ondragover="onColumnDragOver(event)"
+            ondragleave="onColumnDragLeave(event)"
+            ondrop="onColumnDrop(event, '${col.key}')"
+            class="kanban-dropzone flex min-h-[380px] flex-col rounded-xl border p-3"
+          >
+            <div class="mb-3 flex items-center justify-between px-1">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${col.pillClass}">
+                  ${col.label}
+                </span>
+              </div>
+              <span class="theme-pill rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums">${colTasks.length}</span>
+            </div>
+
+            <div class="flex flex-1 flex-col gap-2.5">
+              ${cardsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderKanbanCard(task) {
+      const isDone = normalizeStatus(task.Status) === 'DONE';
+      const prio = getPriorityMeta(task.Priority);
+      const hasRemind = task.Remind_Min !== undefined && task.Remind_Min !== null && String(task.Remind_Min).trim() !== '' && Number(task.Remind_Min) > 0;
+      const hasNotes = String(task.Notes ?? task.notes ?? '').trim() !== '';
+      const deadline = parseDate(task.Deadline);
+      const taskIdSafe = escapeHtml(task.ID);
+
+      return `
+        <div
+          draggable="true"
+          data-task-id="${taskIdSafe}"
+          onclick="openTaskDetail('${taskIdSafe}')"
+          ondragstart="onCardDragStart(event, '${taskIdSafe}')"
+          ondragend="onCardDragEnd(event)"
+          class="theme-card group relative cursor-pointer rounded-xl border p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:shadow-sm"
+        >
+          <!-- 右上角 Hover 浮現刪除按鈕 -->
+          <button
+            type="button"
+            onclick="event.stopPropagation(); handleDeleteRow('Tasks', '${taskIdSafe}', '${escapeHtml(task.Title || '任務')}')"
+            title="刪除任務"
+            class="absolute right-2.5 top-2.5 rounded-md p-1 text-zinc-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
+          >
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+
+          <div class="flex items-start gap-2.5 pr-5">
+            <!-- 左側快速勾選框 -->
+            <button
+              type="button"
+              onclick="event.stopPropagation(); moveTaskStatus('${taskIdSafe}', '${isDone ? 'TO-DO' : 'DONE'}')"
+              title="${isDone ? '標記為未完成' : '快速完成'}"
+              class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
+                isDone
+                  ? 'border-emerald-500 bg-emerald-500 text-white'
+                  : 'border-zinc-300 bg-white hover:border-zinc-500'
+              }"
+            >
+              ${isDone ? '<svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>' : ''}
+            </button>
+
+            <div class="min-w-0 flex-1">
+              <div class="text-[13px] font-medium leading-snug ${isDone ? 'text-zinc-400 line-through' : 'theme-text-main'}">
+                ${escapeHtml(task.Title || '未命名任務')}
+              </div>
+
+              <!-- 標籤列 -->
+              <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                ${task.Project ? `
+                  <span class="theme-pill rounded-md px-1.5 py-0.5 text-[11px] font-medium">
+                    ${escapeHtml(task.Project)}
+                  </span>` : ''}
+
+                ${prio.label ? `
+                  <span class="rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${prio.cls}">
+                    ${escapeHtml(prio.label)}
+                  </span>` : ''}
+
+                ${hasRemind ? `
+                  <span class="inline-flex items-center gap-0.5 rounded-md border border-amber-200/70 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums">
+                    🔔 提前 ${escapeHtml(task.Remind_Min)} 分
+                  </span>` : ''}
+              </div>
+
+              <!-- 排程時段、截止日與筆記標記 -->
+              ${(task.Scheduled_Slot || deadline || hasNotes) ? `
+                <div class="theme-border theme-text-muted mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 text-[11px] opacity-85 tabular-nums">
+                  ${task.Scheduled_Slot ? `<span>🕒 ${escapeHtml(task.Scheduled_Slot)}</span>` : ''}
+                  ${deadline ? `<span>📅 ${formatDateYMD(deadline)}</span>` : ''}
+                  ${hasNotes ? `<span title="內含任務筆記">📝 筆記</span>` : ''}
+                </div>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Drag & Drop 事件處理
+    function onCardDragStart(e, taskId) {
+      state.draggedTaskId = taskId;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(taskId));
+      setTimeout(() => {
+        if (e.target && e.target.classList) {
+          e.target.classList.add('opacity-50');
+        }
+      }, 0);
+    }
+
+    function onCardDragEnd(e) {
+      if (e.target && e.target.classList) {
+        e.target.classList.remove('opacity-50');
+      }
+      document.querySelectorAll('.kanban-dropzone').forEach(z => z.classList.remove('drag-over'));
+      state.draggedTaskId = null;
+    }
+
+    function onColumnDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const zone = e.currentTarget;
+      if (!zone.classList.contains('drag-over')) {
+        zone.classList.add('drag-over');
+      }
+    }
+
+    function onColumnDragLeave(e) {
+      const zone = e.currentTarget;
+      if (!zone.contains(e.relatedTarget)) {
+        zone.classList.remove('drag-over');
+      }
+    }
+
+    function onColumnDrop(e, targetStatus) {
+      e.preventDefault();
+      const zone = e.currentTarget;
+      zone.classList.remove('drag-over');
+      const taskId = e.dataTransfer.getData('text/plain') || state.draggedTaskId;
+      if (taskId) {
+        moveTaskStatus(taskId, targetStatus);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 頁面三渲染：收支與採購
+    // ---------------------------------------------------------
+    function renderFinance() {
+      let totalInc = 0;
+      let totalExp = 0;
+      let incCount = 0;
+      let expCount = 0;
+
+      state.expenses.forEach(ex => {
+        const amt = parseNumber(ex.Amount);
+        if (String(ex.Type || '').trim() === '收入') {
+          totalInc += amt;
+          incCount++;
+        } else {
+          totalExp += amt;
+          expCount++;
+        }
+      });
+
+      const net = totalInc - totalExp;
+      const sumAll = totalInc + totalExp;
+      const incPct = sumAll > 0 ? Math.round((totalInc / sumAll) * 100) : 0;
+      const expPct = sumAll > 0 ? 100 - incPct : 0;
+
+      document.getElementById('fin-total-income').textContent = `+$${formatCurrency(totalInc)}`;
+      document.getElementById('fin-income-count').textContent = `共 ${incCount} 筆入帳紀錄`;
+      document.getElementById('fin-total-expense').textContent = `-$${formatCurrency(totalExp)}`;
+      document.getElementById('fin-expense-count').textContent = `共 ${expCount} 筆消費採購`;
+
+      const balEl = document.getElementById('fin-net-balance');
+      balEl.textContent = `${net < 0 ? '-' : ''}$${formatCurrency(Math.abs(net))}`;
+      balEl.className = `mt-3 text-2xl font-semibold tracking-tight tabular-nums ${
+        net > 0 ? 'text-emerald-700' : (net < 0 ? 'text-rose-700' : 'theme-text-main')
+      }`;
+      document.getElementById('fin-ratio-text').textContent = `收入佔比 ${incPct}% · 支出佔比 ${expPct}%`;
+
+      // 明細表 (依日期新到舊排序)
+      const tbody = document.getElementById('finance-table-body');
+      if (state.expenses.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="theme-text-muted px-4 py-10 text-center text-xs">
+              目前尚無任何收支或採購紀錄
+            </td>
+          </tr>`;
+        return;
+      }
+
+      const sorted = [...state.expenses].sort((a, b) => {
+        const da = parseDate(a.Date);
+        const db = parseDate(b.Date);
+        if (!da && !db) return 0;
+        if (!da) return 1;
+        if (!db) return -1;
+        return db - da;
+      });
+
+      tbody.innerHTML = sorted.map(ex => {
+        const isIncome = String(ex.Type || '').trim() === '收入';
+        const amt = parseNumber(ex.Amount);
+        const dateObj = parseDate(ex.Date);
+        const dateStr = dateObj ? formatDateYMD(dateObj) : (ex.Date || '-');
+        const exIdSafe = escapeHtml(ex.ID);
+
+        return `
+          <tr class="transition-colors hover:bg-black/[0.02]">
+            <td class="theme-text-muted whitespace-nowrap px-4 py-3 text-xs tabular-nums">${escapeHtml(dateStr)}</td>
+            <td class="whitespace-nowrap px-4 py-3">
+              <span class="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                isIncome
+                  ? 'border-emerald-200/70 bg-emerald-50 text-emerald-700'
+                  : 'border-rose-200/70 bg-rose-50 text-rose-700'
+              }">
+                ${isIncome ? '收入' : '支出'}
+              </span>
+            </td>
+            <td class="theme-text-muted whitespace-nowrap px-4 py-3 text-xs">${escapeHtml(ex.Platform || '-')}</td>
+            <td class="theme-text-main px-4 py-3 font-medium">${escapeHtml(ex.Item || '-')}</td>
+            <td class="whitespace-nowrap px-4 py-3">
+              ${ex.Project ? `<span class="theme-pill rounded-md px-2 py-0.5 text-[11px] font-medium">${escapeHtml(ex.Project)}</span>` : '<span class="text-xs text-zinc-300">-</span>'}
+            </td>
+            <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${isIncome ? 'text-emerald-700' : 'text-rose-700'}">
+              ${isIncome ? '+' : '-'}$${formatCurrency(amt)}
+            </td>
+            <td class="whitespace-nowrap px-4 py-3 text-right">
+              <button
+                type="button"
+                onclick="handleDeleteRow('Expenses', '${exIdSafe}', '${escapeHtml(ex.Item || '紀錄')}')"
+                title="刪除此筆紀錄"
+                class="rounded-md p-1.5 text-zinc-400 transition hover:bg-rose-50 hover:text-rose-600"
+              >
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ---------------------------------------------------------
+    // 鍵盤快捷鍵與頁面啟動初始化
+    // ---------------------------------------------------------
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        toggleThemePopover(false);
+        closeTaskDetail();
+        closeModal('modal-task');
+        closeModal('modal-finance');
+        resolveConfirm(false);
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      applyTheme(getSavedTheme(), false);
+      initGanttStart(state.ganttScale);
+      switchTab('overview');
+      loadData();
+    });
+  </script>
+</body>
+</html>
